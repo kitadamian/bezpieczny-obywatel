@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bezpieczny Obywatel – Symulator Gotowości i BHP</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Tone.js (Muzyka i efekty dźwiękowe bez zewnętrznych URL) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        .game-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .game-btn:active {
+            transform: scale(0.97);
+        }
+        .fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Niestandardowy pasek przewijania */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #64748b;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Górny pasek nawigacji / HUD -->
+    <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo i Tytuł -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('scenarios')">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-shield-halved text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-base sm:text-lg leading-tight tracking-tight">Bezpieczny Obywatel</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium">Symulator Gotowości &amp; BHP</p>
+                </div>
+            </div>
+
+            <!-- Statystyki gracza -->
+            <div class="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm font-semibold">
+                <div class="flex items-center gap-1.5 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-full border border-amber-200 dark:border-amber-800/60" title="Punkty Bezpieczeństwa">
+                    <i class="fa-solid fa-star"></i>
+                    <span id="scoreDisplay">0</span> <span class="hidden sm:inline">pkt</span>
+                </div>
+                <div class="hidden md:flex items-center gap-1.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 px-3 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800/60" title="Ranga">
+                    <i class="fa-solid fa-award"></i>
+                    <span id="rankDisplay">Nowicjusz</span>
+                </div>
+            </div>
+
+            <!-- Kontrolki: Muzyka, SFX, Tryb Ciemny -->
+            <div class="flex items-center gap-2">
+                <button id="musicToggleBtn" onclick="toggleMusic()" class="game-btn p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700" title="Włącz/Wyłącz muzykę w tle">
+                    <i id="musicIcon" class="fa-solid fa-music text-slate-400"></i>
+                </button>
+                <button id="sfxToggleBtn" onclick="toggleSFX()" class="game-btn p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700" title="Włącz/Wyłącz efekty dźwiękowe">
+                    <i id="sfxIcon" class="fa-solid fa-volume-high"></i>
+                </button>
+                <button id="themeToggleBtn" onclick="toggleTheme()" class="game-btn p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-amber-500 dark:text-amber-300 border border-slate-200 dark:border-slate-700" title="Przełącz tryb ciemny/jasny">
+                    <i id="themeIcon" class="fa-solid fa-sun"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Nawigacja zakładek (responsowna) -->
+        <nav class="max-w-6xl mx-auto px-4 pb-2 flex gap-1.5 overflow-x-auto no-scrollbar">
+            <button onclick="switchTab('scenarios')" id="tab-scenarios" class="nav-tab game-btn flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap bg-sky-600 text-white shadow-sm">
+                <i class="fa-solid fa-bolt"></i> Scenariusze
+            </button>
+            <button onclick="switchTab('backpack')" id="tab-backpack" class="nav-tab game-btn flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                <i class="fa-solid fa-suitcase-rolling"></i> Plecak Ewakuacyjny
+            </button>
+            <button onclick="switchTab('resources')" id="tab-resources" class="nav-tab game-btn flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                <i class="fa-solid fa-book-open"></i> Źródła i Grupy
+            </button>
+            <button onclick="switchTab('about')" id="tab-about" class="nav-tab game-btn flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">
+                <i class="fa-solid fa-circle-info"></i> O grze i Autor
+            </button>
+        </nav>
+    </header>
+
+    <!-- Główna zawartość aplikacji -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- SEKCJA 1: SCENARIUSZE KRYZYSOWE I BHP -->
+        <section id="view-scenarios" class="fade-in space-y-6">
+            <!-- Baner powitalny -->
+            <div class="bg-gradient-to-r from-sky-600 to-indigo-700 dark:from-sky-900 dark:to-indigo-950 rounded-2xl p-6 text-white shadow-lg border border-sky-500/30">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="space-y-2 max-w-2xl">
+                        <span class="inline-block px-2.5 py-1 rounded-full bg-white/20 text-xs font-bold uppercase tracking-wider">Trening Decyzyjny</span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold">Sprawdź swoją reakcję w sytuacjach krytycznych</h2>
+                        <p class="text-sky-100 text-sm sm:text-base">Podejmuj decyzje oparte na oficjalnych wytycznych RCB, PSP, PIP i CIOP-PIB. Każda odpowiedź zawiera uzasadnienie merytoryczne i link do źródła.</p>
+                    </div>
+                    <div class="flex-shrink-0">
+                        <div class="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20 text-center min-w-[140px]">
+                            <div class="text-xs text-sky-200 uppercase font-semibold">Ukończono</div>
+                            <div class="text-2xl font-extrabold mt-0.5"><span id="completedCount">0</span> / <span id="totalScenariosCount">0</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtry kategorii -->
+            <div class="flex flex-wrap gap-2" id="scenarioFilters">
+                <button onclick="filterScenarios('all')" class="filter-chip active px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sky-600 text-white">Wszystkie</button>
+                <button onclick="filterScenarios('pozar')" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Pożar</button>
+                <button onclick="filterScenarios('blackout')" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Brak prądu</button>
+                <button onclick="filterScenarios('powietrze')" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Przestrzeń powietrzna</button>
+                <button onclick="filterScenarios('bhp')" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Wypadek przy pracy / BHP</button>
+                <button onclick="filterScenarios('codzienne')" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Nawyki codzienne</button>
+            </div>
+
+            <!-- Siatka scenariuszy -->
+            <div id="scenariosGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Generowane dynamicznie przez JS -->
+            </div>
+        </section>
+
+        <!-- SEKCJA 2: KREATOR PLECAKA EWAKUACYJNEGO -->
+        <section id="view-backpack" class="hidden fade-in space-y-6">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-extrabold flex items-center gap-2.5">
+                            <i class="fa-solid fa-suitcase-rolling text-sky-600 dark:text-sky-400"></i>
+                            Plecak Ewakuacyjny (BOB)
+                        </h2>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                            Skompletuj swój zestaw na 72 godziny na podstawie wytycznych <strong>Rządowego Centrum Bezpieczeństwa (RCB)</strong>. Uważaj na limit wagi i nie pakuj zbędnych przedmiotów!
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-3">
+                        <div class="bg-slate-100 dark:bg-slate-800 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-center">
+                            <div class="text-[11px] uppercase font-bold text-slate-500">Waga plecaka</div>
+                            <div class="text-lg font-extrabold"><span id="bpWeight">0.0</span> / 12.0 kg</div>
+                        </div>
+                        <div class="bg-sky-50 dark:bg-sky-900/30 px-4 py-2 rounded-xl border border-sky-200 dark:border-sky-800 text-center">
+                            <div class="text-[11px] uppercase font-bold text-sky-600 dark:text-sky-400">Gotowość</div>
+                            <div class="text-lg font-extrabold text-sky-700 dark:text-sky-300"><span id="bpScore">0</span>%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pasek postępu wagi -->
+                <div class="mt-4">
+                    <div class="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-3 overflow-hidden">
+                        <div id="bpWeightBar" class="bg-sky-500 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-xs mt-1.5 text-slate-500">
+                        <span>Optymalny zakres: 6–12 kg</span>
+                        <span id="bpWarning" class="font-semibold text-amber-600 dark:text-amber-400"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista przedmiotów do spakowania -->
+            <div id="backpackItemsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Generowane przez JS -->
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <button onclick="resetBackpack()" class="game-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700">
+                    <i class="fa-solid fa-rotate-left mr-1.5"></i> Opróżnij plecak
+                </button>
+                <button onclick="evaluateBackpack()" class="game-btn px-6 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md">
+                    <i class="fa-solid fa-clipboard-check mr-1.5"></i> Oceń gotowość plecaka
+                </button>
+            </div>
+        </section>
+
+        <!-- SEKCJA 3: ŹRÓDŁA, PUBLIKACJE, GRUPY I FORA -->
+        <section id="view-resources" class="hidden fade-in space-y-6">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div>
+                    <h2 class="text-2xl font-extrabold flex items-center gap-2.5">
+                        <i class="fa-solid fa-book-open text-sky-600 dark:text-sky-400"></i>
+                        Oficjalne Źródła, Publikacje i Społeczności
+                    </h2>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                        Wyszukuj sprawdzone materiały dydaktyczne, bezpłatne poradniki ministerstw, instytucji państwowych, a także bezpieczne fora i grupy dyskusyjne.
+                    </p>
+                </div>
+
+                <!-- Wyszukiwarka -->
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input id="resourceSearch" type="text" oninput="renderResources()" placeholder="Szukaj np. RCB, BHP, pożar, pierwsza pomoc, forum..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm">
+                    </div>
+                    <select id="resourceCategory" onchange="renderResources()" class="px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium">
+                        <option value="all">Wszystkie kategorie</option>
+                        <option value="instytucja">Instytucje i Ministerstwa</option>
+                        <option value="publikacja">Darmowe publikacje / Poradniki</option>
+                        <option value="spolecznosc">Grupy, Fora i Społeczności</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Informacja o weryfikacji grup -->
+            <div class="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl p-4 text-xs sm:text-sm text-amber-900 dark:text-amber-200 flex gap-3 items-start">
+                <i class="fa-solid fa-triangle-exclamation text-lg mt-0.5 flex-shrink-0"></i>
+                <div>
+                    <strong>Transparentność i uczciwość danych:</strong> Poniższe linki prowadzą wyłącznie do zweryfikowanych stron instytucji publicznych oraz oficjalnych społeczności (np. Reddit, Facebook, portale branżowe). W przypadku prywatnych grup dyskusyjnych w mediach społecznościowych nie mamy możliwości automatycznej weryfikacji bieżącej moderacji – zawsze kieruj się zasadą ograniczonego zaufania i weryfikuj informacje w źródłach rządowych (gov.pl, rcb.gov.pl).
+                </div>
+            </div>
+
+            <div id="resourcesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Generowane przez JS -->
+            </div>
+        </section>
+
+        <!-- SEKCJA 4: O GRZE, TRANSPARENTNOŚĆ I AUTOR -->
+        <section id="view-about" class="hidden fade-in space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Karta Autora -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white text-2xl font-extrabold shadow-md">
+                            DK
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-extrabold">Damian Kita</h2>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Autor projektu i twórca gry</p>
+                        </div>
+                    </div>
+                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Projekt powstał z myślą o popularyzacji praktycznej wiedzy z zakresu bezpieczeństwa powszechnego, higieny pracy (BHP) oraz przygotowania na sytuacje kryzysowe. Forma gry ułatwia zapamiętywanie procedur i budowanie bezpiecznych nawyków w codziennym życiu.
+                    </p>
+                    <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="game-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold shadow-sm">
+                        <i class="fa-solid fa-link"></i> Profil autora: linktr.ee/kitadamian
+                    </a>
+                </div>
+
+                <!-- Metodologia i braki danych -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <h3 class="text-lg font-extrabold flex items-center gap-2">
+                        <i class="fa-solid fa-scale-balanced text-sky-600 dark:text-sky-400"></i>
+                        Wiarygodność i ograniczenia
+                    </h3>
+                    <ul class="text-sm text-slate-600 dark:text-slate-300 space-y-2.5 list-disc pl-5">
+                        <li>Wszystkie scenariusze i porady oparto na publicznie dostępnych materiałach <strong>RCB, PSP, PIP, CIOP-PIB, Policji oraz PCK</strong>.</li>
+                        <li><strong>Czego tu nie ma (uczciwa informacja):</strong> Gra nie zastępuje profesjonalnego szkolenia z pierwszej pomocy (BLS/AED), instruktażu stanowiskowego BHP ani oficjalnych komunikatów służb podczas realnego zagrożenia.</li>
+                        <li>Nie zawiera zmyślonych statystyk ani niezweryfikowanych teorii.</li>
+                        <li>W sytuacjach zagrożenia życia lub zdrowia zawsze dzwoń pod numer alarmowy <strong>112</strong>.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Numery alarmowe -->
+            <div class="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-2xl p-6">
+                <h3 class="text-lg font-extrabold text-red-800 dark:text-red-300 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-phone-volume"></i> Najważniejsze numery alarmowe w Polsce
+                </h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 text-center">
+                    <div class="bg-white dark:bg-slate-900 p-3 rounded-xl border border-red-200 dark:border-red-900/50">
+                        <div class="text-xl font-extrabold text-red-600 dark:text-red-400">112</div>
+                        <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Numer Alarmowy</div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                        <div class="text-xl font-extrabold text-slate-800 dark:text-slate-200">998</div>
+                        <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Straż Pożarna</div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                        <div class="text-xl font-extrabold text-slate-800 dark:text-slate-200">999</div>
+                        <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Pogotowie</div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                        <div class="text-xl font-extrabold text-slate-800 dark:text-slate-200">997</div>
+                        <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Policja</div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                        <div class="text-xl font-extrabold text-slate-800 dark:text-slate-200">992</div>
+                        <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Pogotowie Gazowe</div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                        <div class="text-xl font-extrabold text-slate-800 dark:text-slate-200">991</div>
+                        <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Energetyczne</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Stopka -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div>© 2026 Bezpieczny Obywatel • Gra edukacyjna (wersja open-web).</div>
+            <div>Autor: <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer" class="font-bold text-sky-600 dark:text-sky-400 hover:underline">Damian Kita</a></div>
+        </div>
+    </footer>
+
+    <!-- Modal dla scenariusza -->
+    <div id="scenarioModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 space-y-5 fade-in">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <span id="modalCategoryBadge" class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 mb-2"></span>
+                    <h3 id="modalTitle" class="text-xl font-extrabold"></h3>
+                </div>
+                <button onclick="closeScenarioModal()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <p id="modalDescription" class="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700/60"></p>
+            <div id="modalOptions" class="space-y-2.5"></div>
+            <div id="modalFeedback" class="hidden rounded-xl p-4 border text-sm space-y-2"></div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeScenarioModal()" class="game-btn px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold hover:bg-slate-300 dark:hover:bg-slate-700">Zamknij</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Niestandardowy Message Box (zamiast alert()) -->
+    <div id="messageBox" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-5 py-4 rounded-2xl shadow-2xl border border-slate-700 dark:border-slate-200 flex items-start gap-3 fade-in">
+        <i id="messageIcon" class="fa-solid fa-circle-check text-emerald-400 dark:text-emerald-600 text-xl mt-0.5"></i>
+        <div class="flex-1 text-sm">
+            <div id="messageTitle" class="font-bold"></div>
+            <div id="messageText" class="text-slate-300 dark:text-slate-600 mt-0.5"></div>
+        </div>
+        <button onclick="hideMessage()" class="opacity-70 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <script>
+        // =========================
+        // 1. DANE GRY (OPARTE NA OFICJALNYCH ŹRÓDŁACH)
+        // =========================
+        const SCENARIOS = [
+            {
+                id: 'pozar_olej',
+                category: 'pozar',
+                categoryLabel: 'Pożar w kuchni',
+                icon: 'fa-fire-flame-curved',
+                color: 'text-orange-500',
+                title: 'Płonący olej na patelni',
+                description: 'Gotujesz obiad. Nagle olej na rozgrzanej patelni zapala się wysokim płomieniem. Jak reagujesz?',
+                options: [
+                    { text: 'Szybko zalewam płonącą patelnię zimną wodą.', correct: false },
+                    { text: 'Wyłączam palnik/płytę i przykrywam patelnię pokrywką lub mokrą, dobrze odciśniętą ściereczką (ew. kocem gaśniczym), aby odciąć dopływ tlenu.', correct: true },
+                    { text: 'Łapię patelnię za rączkę i biegnę z nią na balkon.', correct: false }
+                ],
+                explanation: 'Nigdy nie gaś płonącego oleju wodą! Woda gwałtownie odparowuje i wyrzuca płonący tłuszcz, powodując kulę ognia i ciężkie oparzenia. Odcięcie tlenu pokrywką lub kocem gaśniczym to jedyna bezpieczna metoda (wytyczne PSP).',
+                sourceUrl: 'https://www.gov.pl/web/kgpsp',
+                sourceName: 'Państwowa Straż Pożarna'
+            },
+            {
+                id: 'czad',
+                category: 'pozar',
+                categoryLabel: 'Pożar / Zatrucie',
+                icon: 'fa-skull-crossbones',
+                color: 'text-red-500',
+                title: 'Alarm czujnika tlenku węgla (czadu)',
+                description: 'W środku nocy uruchamia się głośny alarm czujnika czadu w łazience z piecykiem gazowym. Co robisz w pierwszej kolejności?',
+                options: [
+                    { text: 'Wyłączam alarm, bo pewnie rozładowała się bateria i idę spać.', correct: false },
+                    { text: 'Natychmiast otwieram okna, ewakuuję wszystkich domowników na świeże powietrze i z zewnątrz wzywam Straż Pożarną (112/998).', correct: true },
+                    { text: 'Biorę latarkę i wchodzę do łazienki sprawdzić, czy czuć dym.', correct: false }
+                ],
+                explanation: 'Tlenek węgla (CO) jest bezwonny, bezbarwny i śmiertelnie trujący. Alarm czujnika zawsze traktuj poważnie: przewietrz, ewakuuj ludzi i wezwij służby spoza zagrożonego budynku.',
+                sourceUrl: 'https://www.gov.pl/web/kgpsp/czujka-na-strazy-twojego-bezpieczenstwa',
+                sourceName: 'PSP – Czujka na straży bezpieczeństwa'
+            },
+            {
+                id: 'blackout_1',
+                category: 'blackout',
+                categoryLabel: 'Brak prądu (Blackout)',
+                icon: 'fa-plug-circle-xmark',
+                color: 'text-amber-500',
+                title: 'Długotrwała awaria prądu w całym mieście',
+                description: 'Jest zimowy wieczór. W całej dzielnicy znika prąd. Komunikaty wskazują, że awaria może potrwać ponad 24 godziny. Które działanie jest najrozsądniejsze?',
+                options: [
+                    { text: 'Otwieram lodówkę co 15 minut, żeby sprawdzić czy jedzenie jeszcze jest zimne.', correct: false },
+                    { text: 'Odłączam wrażliwe urządzenia z gniazdek (ochrona przed skokiem napięcia przy powrocie prądu), nie otwieram niepotrzebnie lodówki, używam latarki i radia na baterie.', correct: true },
+                    { text: 'Odpalam kuchenkę gazową z otwartym piekarnikiem, żeby ogrzać mieszkanie.', correct: false }
+                ],
+                explanation: 'Zamknięta lodówka utrzymuje chłód do ok. 4 godz., a pełna zamrażarka do 24–48 godz. Ogrzewanie mieszkania kuchenką gazową grozi śmiertelnym zatruciem tlenkiem węgla!',
+                sourceUrl: 'https://www.gov.pl/web/rcb/badz-gotowy--poradnik-na-czas-kryzysu-i-wojny',
+                sourceName: 'Rządowe Centrum Bezpieczeństwa (RCB)'
+            },
+            {
+                id: 'powietrze_syrena',
+                category: 'powietrze',
+                categoryLabel: 'Przestrzeń powietrzna',
+                icon: 'fa-jet-fighter-up',
+                color: 'text-sky-500',
+                title: 'Syrena alarmowa – dźwięk modulowany (3 minuty)',
+                description: 'Słyszysz ciągły, modulowany dźwięk syreny alarmowej trwający 3 minuty. Jednocześnie przychodzi Alert RCB o możliwym naruszeniu przestrzeni powietrznej. Jak się zachowujesz?',
+                options: [
+                    { text: 'Wychodzę na balkon i nagrywam telefonem, czy coś leci na niebie.', correct: false },
+                    { text: 'Natychmiast oddalam się od okien, włączam lokalne radio/TV lub sprawdzam oficjalne komunikaty rządowe, w razie potrzeby udaję się do pomieszczenia bez okien / schronienia.', correct: true },
+                    { text: 'Wsiadam do auta i jadę do najbliższego sklepu zrobić zapasy.', correct: false }
+                ],
+                explanation: 'Modulowany dźwięk syreny przez 3 minuty oznacza ogłoszenie alarmu. Najbezpieczniej jest oddalić się od szyb (ryzyko odłamków), zachować spokój i śledzić oficjalne komunikaty służb. Nie wychodź na otwartą przestrzeń.',
+                sourceUrl: 'https://www.gov.pl/web/rcb/sygnaly-alarmowe',
+                sourceName: 'RCB – Sygnały alarmowe'
+            },
+            {
+                id: 'bhp_wypadek',
+                category: 'bhp',
+                categoryLabel: 'Wypadek przy pracy / BHP',
+                icon: 'fa-helmet-safety',
+                color: 'text-yellow-500',
+                title: 'Współpracownik porażony prądem na hali',
+                description: 'Zauważasz, że kolega w pracy upadł obok uszkodzonego przewodu maszyny i drży – prawdopodobnie jest pod wpływem napięcia elektrycznego. Co robisz?',
+                options: [
+                    { text: 'Natychmiast łapię go za ręce i odciągam od kabla.', correct: false },
+                    { text: 'Najpierw odcinam źródło zasilania (wyłącznik główny/STOP awaryjny), upewniam się, że jest bezpiecznie, dopiero potem udzielam pierwszej pomocy i wzywam 112.', correct: true },
+                    { text: 'Zostawiam go i idę poszukać kierownika zmiany.', correct: false }
+                ],
+                explanation: 'Zasada numer 1 w ratownictwie i BHP: własne bezpieczeństwo! Dotknięcie osoby porażonej prądem bez odcięcia zasilania sprawi, że sam staniesz się kolejną ofiarą.',
+                sourceUrl: 'https://www.pip.gov.pl',
+                sourceName: 'Państwowa Inspekcja Pracy (PIP)'
+            },
+            {
+                id: 'codzienne_phishing',
+                category: 'codzienne',
+                categoryLabel: 'Nawyki codzienne',
+                icon: 'fa-shield-virus',
+                color: 'text-emerald-500',
+                title: 'Podejrzany SMS z „dopłatą do paczki”',
+                description: 'Otrzymujesz SMS: „Twoja paczka została wstrzymana z powodu niedopłaty 2,50 zł. Kliknij w link, aby opłacić”. Co robisz?',
+                options: [
+                    { text: 'Klikam i szybko płacę BLIK-iem, bo to mała kwota.', correct: false },
+                    { text: 'Ignoruję link, samodzielnie sprawdzam status przesyłki w oficjalnej aplikacji przewoźnika i zgłaszam SMS do CERT Polska (numer 8080).', correct: true },
+                    { text: 'Odsyłam SMS z pytaniem, o jaką paczkę chodzi.', correct: false }
+                ],
+                explanation: 'To klasyczny phishing (smishing). Fałszywa strona banku wyłudza login i hasło. Podejrzane SMS-y można bezpłatnie przekazać do analizy ekspertom CERT Polska, wysyłając je na numer 8080.',
+                sourceUrl: 'https://incydent.cert.pl',
+                sourceName: 'CERT Polska'
+            }
+        ];
+
+        const BACKPACK_ITEMS = [
+            { id: 'woda', name: 'Woda pitna (min. 2-3 litry / zapas)', weight: 2.5, essential: true, icon: 'fa-bottle-water' },
+            { id: 'radio', name: 'Radio na baterie lub na korbkę', weight: 0.4, essential: true, icon: 'fa-radio' },
+            { id: 'latarka', name: 'Latarka + zapasowe baterie', weight: 0.3, essential: true, icon: 'fa-flashlight' },
+            { id: 'apteczka', name: 'Apteczka pierwszej pomocy + leki stałe', weight: 0.8, essential: true, icon: 'fa-kit-medical' },
+            { id: 'dokumenty', name: 'Kopie dokumentów w wodoszczelnej folii', weight: 0.2, essential: true, icon: 'fa-id-card' },
+            { id: 'powerbank', name: 'Naładowany powerbank + kable', weight: 0.4, essential: true, icon: 'fa-battery-full' },
+            { id: 'gotowka', name: 'Gotówka w małych nominałach', weight: 0.1, essential: true, icon: 'fa-money-bill-wave' },
+            { id: 'gwizdek', name: 'Gwizdek alarmowy', weight: 0.05, essential: true, icon: 'fa-bullhorn' },
+            { id: 'zywnosc', name: 'Żywność na 2-3 dni (batony, konserwy)', weight: 1.5, essential: true, icon: 'fa-utensils' },
+            { id: 'koc_nrc', name: 'Folia termiczna (koc NRC)', weight: 0.1, essential: true, icon: 'fa-blanket' },
+            { id: 'noz', name: 'Scyzoryk / multitool', weight: 0.25, essential: true, icon: 'fa-screwdriver-wrench' },
+            { id: 'maski', name: 'Maseczki ochronne (FFP2/FFP3)', weight: 0.1, essential: true, icon: 'fa-mask-face' },
+            { id: 'konsola', name: 'Przenośna konsola do gier / tablet', weight: 1.2, essential: false, icon: 'fa-gamepad' },
+            { id: 'hantle', name: 'Hantle do ćwiczeń', weight: 4.0, essential: false, icon: 'fa-dumbbell' },
+            { id: 'szklo', name: 'Szklane słoiki z zupą (ciężkie, kruche)', weight: 2.5, essential: false, icon: 'fa-jar' }
+        ];
+
+        const RESOURCES = [
+            {
+                title: 'Rządowe Centrum Bezpieczeństwa (RCB)',
+                category: 'instytucja',
+                desc: 'Oficjalne komunikaty, Alert RCB, poradniki kryzysowe i instrukcje postępowania w przypadku zagrożeń.',
+                url: 'https://www.gov.pl/web/rcb'
+            },
+            {
+                title: 'Poradnik: Bądź gotowy – na czas kryzysu i wojny (PDF)',
+                category: 'publikacja',
+                desc: 'Bezpłatna oficjalna publikacja RCB zawierająca listę plecaka ewakuacyjnego, sygnały alarmowe i zasady przetrwania.',
+                url: 'https://www.gov.pl/web/rcb/badz-gotowy--poradnik-na-czas-kryzysu-i-wojny'
+            },
+            {
+                title: 'Państwowa Straż Pożarna (PSP)',
+                category: 'instytucja',
+                desc: 'Prewencja pożarowa, bezpieczeństwo w domu, kampanie „Czujka na straży bezpieczeństwa” i ratownictwo.',
+                url: 'https://www.gov.pl/web/kgpsp'
+            },
+            {
+                title: 'Państwowa Inspekcja Pracy (PIP) – Darmowe publikacje BHP',
+                category: 'publikacja',
+                desc: 'Bezpieczne warunki pracy, prawa pracownika, darmowe broszury i listy kontrolne BHP.',
+                url: 'https://www.pip.gov.pl'
+            },
+            {
+                title: 'CIOP-PIB (Centralny Instytut Ochrony Pracy)',
+                category: 'instytucja',
+                desc: 'Badania naukowe, materiały edukacyjne, ergonomia i ochrona zdrowia w środowisku pracy.',
+                url: 'https://www.ciop.pl'
+            },
+            {
+                title: 'CERT Polska – Bezpieczeństwo w sieci',
+                category: 'instytucja',
+                desc: 'Zgłaszanie incydentów w sieci, oszustw SMS (nr 8080) oraz ostrzeżenia o kampaniach phishingowych.',
+                url: 'https://incydent.cert.pl'
+            },
+            {
+                title: 'Polski Czerwony Krzyż (PCK) – Pierwsza Pomoc',
+                category: 'publikacja',
+                desc: 'Kursy pierwszej pomocy, bezpłatne materiały edukacyjne i zasady udzielania pomocy przedmedycznej.',
+                url: 'https://pck.pl'
+            },
+            {
+                title: 'Reddit: r/Polska – Dyskusje i wątki o bezpieczeństwie',
+                category: 'spolecznosc',
+                desc: 'Otwarte forum internetowe z licznymi wątkami użytkowników na temat BHP, przygotowania i cyberbezpieczeństwa.',
+                url: 'https://www.reddit.com/r/Polska/'
+            },
+            {
+                title: 'Reddit: r/preppers (ang.)',
+                category: 'spolecznosc',
+                desc: 'Międzynarodowa społeczność wymieniająca się praktyczną wiedzą o przygotowaniu na blackout i sytuacje kryzysowe.',
+                url: 'https://www.reddit.com/r/preppers/'
+            }
+        ];
+
+        // =========================
+        // 2. STAN APLIKACJI
+        // =========================
+        let state = {
+            score: 0,
+            completedScenarios: new Set(),
+            selectedBackpack: new Set(),
+            currentFilter: 'all',
+            sfxEnabled: true,
+            musicEnabled: false,
+            darkMode: true
+        };
+
+        // =========================
+        // 3. SYSTEM DŹWIĘKOWY (Tone.js)
+        // =========================
+        let sfxSynth = null;
+        let bgLoop = null;
+        let bgSynth = null;
+
+        function initAudio() {
+            if (!sfxSynth) {
+                sfxSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+                sfxSynth.volume.value = -10;
+            }
+        }
+
+        function playSFX(type) {
+            if (!state.sfxEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                initAudio();
+                if (type === 'correct') {
+                    sfxSynth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n');
+                } else if (type === 'wrong') {
+                    sfxSynth.triggerAttackRelease(['A2', 'G#2'], '4n');
+                } else if (type === 'click') {
+                    sfxSynth.triggerAttackRelease('C5', '32n');
+                }
+            } catch (e) {
+                console.warn('Audio error:', e);
+            }
+        }
+
+        function toggleSFX() {
+            state.sfxEnabled = !state.sfxEnabled;
+            const icon = document.getElementById('sfxIcon');
+            icon.className = state.sfxEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-slate-400';
+            if (state.sfxEnabled) playSFX('click');
+        }
+
+        async function toggleMusic() {
+            try {
+                await Tone.start();
+                state.musicEnabled = !state.musicEnabled;
+                const icon = document.getElementById('musicIcon');
+
+                if (state.musicEnabled) {
+                    icon.className = 'fa-solid fa-music text-emerald-500 animate-pulse';
+                    if (!bgSynth) {
+                        bgSynth = new Tone.Synth({
+                            oscillator: { type: 'sine' },
+                            envelope: { attack: 1.5, decay: 1, sustain: 0.4, release: 2 }
+                        }).toDestination();
+                        bgSynth.volume.value = -22;
+
+                        const notes = ['C4', 'E4', 'G4', 'A4', 'F4', 'D4'];
+                        let index = 0;
+                        bgLoop = new Tone.Loop(time => {
+                            bgSynth.triggerAttackRelease(notes[index % notes.length], '2n', time);
+                            index++;
+                        }, '2n');
+                    }
+                    bgLoop.start(0);
+                    Tone.Transport.start();
+                    showMessage('Muzyka włączona', 'Odtwarzanie relaksującego podkładu ambientowego.', 'info');
+                } else {
+                    icon.className = 'fa-solid fa-music text-slate-400';
+                    if (bgLoop) bgLoop.stop();
+                    Tone.Transport.stop();
+                }
+            } catch (e) {
+                showMessage('Audio zablokowane', 'Kliknij ponownie, aby uruchomić dźwięk w przeglądarce.', 'warning');
+            }
+        }
+
+        // =========================
+        // 4. TRYB CIEMNY / JASNY
+        // =========================
+        function toggleTheme() {
+            state.darkMode = !state.darkMode;
+            document.documentElement.classList.toggle('dark', state.darkMode);
+            const icon = document.getElementById('themeIcon');
+            icon.className = state.darkMode ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+            playSFX('click');
+        }
+
+        // =========================
+        // 5. NAWIGACJA I POWIADOMIENIA
+        // =========================
+        function switchTab(tabName) {
+            playSFX('click');
+            ['scenarios', 'backpack', 'resources', 'about'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = 'nav-tab game-btn flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+            });
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.className = 'nav-tab game-btn flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap bg-sky-600 text-white shadow-sm';
+        }
+
+        let msgTimeout;
+        function showMessage(title, text, type = 'success') {
+            const box = document.getElementById('messageBox');
+            const icon = document.getElementById('messageIcon');
+            document.getElementById('messageTitle').textContent = title;
+            document.getElementById('messageText').textContent = text;
+            icon.className = type === 'success'
+                ? 'fa-solid fa-circle-check text-emerald-400 dark:text-emerald-600 text-xl mt-0.5'
+                : type === 'warning'
+                ? 'fa-solid fa-triangle-exclamation text-amber-400 dark:text-amber-600 text-xl mt-0.5'
+                : 'fa-solid fa-circle-info text-sky-400 dark:text-sky-600 text-xl mt-0.5';
+            box.classList.remove('hidden');
+            clearTimeout(msgTimeout);
+            msgTimeout = setTimeout(hideMessage, 4500);
+        }
+        function hideMessage() {
+            document.getElementById('messageBox').classList.add('hidden');
+        }
+
+        function updateScoreUI() {
+            document.getElementById('scoreDisplay').textContent = state.score;
+            document.getElementById('completedCount').textContent = state.completedScenarios.size;
+            document.getElementById('totalScenariosCount').textContent = SCENARIOS.length;
+
+            const rankEl = document.getElementById('rankDisplay');
+            if (state.score >= 300) rankEl.textContent = 'Ekspert Kryzysowy';
+            else if (state.score >= 150) rankEl.textContent = 'Świadomy Obywatel';
+            else if (state.score >= 50) rankEl.textContent = 'Praktykant BHP';
+            else rankEl.textContent = 'Nowicjusz';
+        }
+
+        // =========================
+        // 6. SCENARIUSZE
+        // =========================
+        function filterScenarios(cat) {
+            playSFX('click');
+            state.currentFilter = cat;
+            document.querySelectorAll('.filter-chip').forEach(btn => {
+                btn.className = 'filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700';
+            });
+            event.target.className = 'filter-chip active px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sky-600 text-white';
+            renderScenarios();
+        }
+
+        function renderScenarios() {
+            const grid = document.getElementById('scenariosGrid');
+            grid.innerHTML = '';
+            const list = state.currentFilter === 'all'
+                ? SCENARIOS
+                : SCENARIOS.filter(s => s.category === state.currentFilter);
+
+            list.forEach(s => {
+                const done = state.completedScenarios.has(s.id);
+                const card = document.createElement('div');
+                card.className = `bg-white dark:bg-slate-900 rounded-2xl p-5 border ${done ? 'border-emerald-400 dark:border-emerald-700' : 'border-slate-200 dark:border-slate-800'} shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4`;
+                card.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                <i class="fa-solid ${s.icon} ${s.color}"></i> ${s.categoryLabel}
+                            </span>
+                            ${done ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold"><i class="fa-solid fa-check mr-1"></i>Zaliczony</span>' : ''}
+                        </div>
+                        <h3 class="text-lg font-extrabold leading-snug">${s.title}</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 line-clamp-3">${s.description}</p>
+                    </div>
+                    <button onclick="openScenario('${s.id}')" class="game-btn w-full py-2.5 rounded-xl text-sm font-bold ${done ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700' : 'bg-sky-600 hover:bg-sky-700 text-white shadow-sm'}">
+                        ${done ? 'Powtórz scenariusz' : 'Podejmij decyzję'}
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function openScenario(id) {
+            playSFX('click');
+            const s = SCENARIOS.find(x => x.id === id);
+            if (!s) return;
+
+            document.getElementById('modalCategoryBadge').textContent = s.categoryLabel;
+            document.getElementById('modalTitle').textContent = s.title;
+            document.getElementById('modalDescription').textContent = s.description;
+
+            const opts = document.getElementById('modalOptions');
+            opts.innerHTML = '';
+            const fb = document.getElementById('modalFeedback');
+            fb.classList.add('hidden');
+
+            s.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'game-btn w-full text-left p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50 dark:hover:bg-sky-900/20 text-sm font-medium transition-all flex items-start gap-3';
+                btn.innerHTML = `<span class="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">${String.fromCharCode(65 + idx)}</span><span>${opt.text}</span>`;
+                btn.onclick = () => selectScenarioOption(s, opt, btn);
+                opts.appendChild(btn);
+            });
+
+            const modal = document.getElementById('scenarioModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function selectScenarioOption(scenario, option, btn) {
+            const fb = document.getElementById('modalFeedback');
+            fb.classList.remove('hidden');
+
+            if (option.correct) {
+                playSFX('correct');
+                if (!state.completedScenarios.has(scenario.id)) {
+                    state.completedScenarios.add(scenario.id);
+                    state.score += 50;
+                    updateScoreUI();
+                    renderScenarios();
+                    showMessage('Świetna decyzja!', '+50 punktów bezpieczeństwa.', 'success');
+                }
+                fb.className = 'rounded-xl p-4 border text-sm space-y-2 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200';
+                fb.innerHTML = `
+                    <div class="font-extrabold flex items-center gap-2"><i class="fa-solid fa-circle-check"></i> Poprawna decyzja!</div>
+                    <p>${scenario.explanation}</p>
+                    <div class="pt-1 text-xs">
+                        Źródło: <a href="${scenario.sourceUrl}" target="_blank" rel="noopener noreferrer" class="underline font-bold">${scenario.sourceName}</a>
+                    </div>
+                `;
+            } else {
+                playSFX('wrong');
+                fb.className = 'rounded-xl p-4 border text-sm space-y-2 bg-red-50 dark:bg-red-950/50 border-red-300 dark:border-red-800 text-red-900 dark:text-red-200';
+                fb.innerHTML = `
+                    <div class="font-extrabold flex items-center gap-2"><i class="fa-solid fa-circle-xmark"></i> To rozwiązanie jest niebezpieczne.</div>
+                    <p>Spróbuj wybrać inną opcję zgodnie z zasadami bezpieczeństwa.</p>
+                `;
+            }
+        }
+
+        function closeScenarioModal() {
+            const modal = document.getElementById('scenarioModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // =========================
+        // 7. PLECAK EWAKUACYJNY
+        // =========================
+        function renderBackpack() {
+            const grid = document.getElementById('backpackItemsGrid');
+            grid.innerHTML = '';
+
+            BACKPACK_ITEMS.forEach(item => {
+                const selected = state.selectedBackpack.has(item.id);
+                const el = document.createElement('button');
+                el.onclick = () => toggleBackpackItem(item.id);
+                el.className = `game-btn text-left p-4 rounded-2xl border transition-all flex items-center gap-3.5 ${
+                    selected
+                        ? 'bg-sky-50 dark:bg-sky-900/30 border-sky-500 ring-1 ring-sky-500'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
+                }`;
+                el.innerHTML = `
+                    <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${selected ? 'bg-sky-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">
+                        <i class="fa-solid ${item.icon} text-lg"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-bold text-sm truncate">${item.name}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Waga: ${item.weight.toFixed(2)} kg</div>
+                    </div>
+                    <div class="text-lg ${selected ? 'text-sky-600 dark:text-sky-400' : 'text-slate-300 dark:text-slate-700'}">
+                        <i class="fa-solid ${selected ? 'fa-circle-check' : 'fa-circle'}"></i>
+                    </div>
+                `;
+                grid.appendChild(el);
+            });
+            updateBackpackStats();
+        }
+
+        function toggleBackpackItem(id) {
+            playSFX('click');
+            if (state.selectedBackpack.has(id)) state.selectedBackpack.delete(id);
+            else state.selectedBackpack.add(id);
+            renderBackpack();
+        }
+
+        function updateBackpackStats() {
+            let weight = 0;
+            let essentialSelected = 0;
+            const totalEssential = BACKPACK_ITEMS.filter(i => i.essential).length;
+
+            state.selectedBackpack.forEach(id => {
+                const item = BACKPACK_ITEMS.find(i => i.id === id);
+                if (item) {
+                    weight += item.weight;
+                    if (item.essential) essentialSelected++;
+                }
+            });
+
+            document.getElementById('bpWeight').textContent = weight.toFixed(1);
+            const pct = Math.round((essentialSelected / totalEssential) * 100);
+            document.getElementById('bpScore').textContent = pct;
+
+            const bar = document.getElementById('bpWeightBar');
+            const barWidth = Math.min((weight / 12) * 100, 100);
+            bar.style.width = barWidth + '%';
+
+            const warn = document.getElementById('bpWarning');
+            if (weight > 12) {
+                bar.className = 'bg-red-500 h-3 rounded-full transition-all duration-300';
+                warn.textContent = 'Plecak jest przeciążony!';
+            } else {
+                bar.className = 'bg-sky-500 h-3 rounded-full transition-all duration-300';
+                warn.textContent = '';
+            }
+        }
+
+        function resetBackpack() {
+            state.selectedBackpack.clear();
+            renderBackpack();
+            showMessage('Plecak opróżniony', 'Możesz skompletować go na nowo.', 'info');
+        }
+
+        function evaluateBackpack() {
+            let weight = 0;
+            let essentialSelected = 0;
+            let nonEssential = 0;
+            const totalEssential = BACKPACK_ITEMS.filter(i => i.essential).length;
+
+            state.selectedBackpack.forEach(id => {
+                const item = BACKPACK_ITEMS.find(i => i.id === id);
+                if (item) {
+                    weight += item.weight;
+                    if (item.essential) essentialSelected++;
+                    else nonEssential++;
+                }
+            });
+
+            if (essentialSelected === totalEssential && nonEssential === 0 && weight <= 12) {
+                playSFX('correct');
+                state.score += 100;
+                updateScoreUI();
+                showMessage('Perfekcyjny plecak ewakuacyjny!', 'Masz wszystkie niezbędne rzeczy RCB bez zbędnego obciążenia! (+100 pkt)', 'success');
+            } else if (nonEssential > 0) {
+                playSFX('wrong');
+                showMessage('Masz zbędne przedmioty', `Wyrzuć przedmioty niepotrzebne podczas ewakuacji (np. hantle, szkło, konsole). Spakowano ${nonEssential} zbędnych.`, 'warning');
+            } else {
+                playSFX('click');
+                showMessage('Dobre początki!', `Spakowano ${essentialSelected} z ${totalEssential} kluczowych rzeczy RCB. Uzupełnij brakujące.`, 'info');
+            }
+        }
+
+        // =========================
+        // 8. ŹRÓDŁA I GRUPY
+        // =========================
+        function renderResources() {
+            const q = (document.getElementById('resourceSearch').value || '').toLowerCase();
+            const cat = document.getElementById('resourceCategory').value;
+            const grid = document.getElementById('resourcesGrid');
+            grid.innerHTML = '';
+
+            const filtered = RESOURCES.filter(r => {
+                const matchCat = cat === 'all' || r.category === cat;
+                const matchQ = r.title.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q);
+                return matchCat && matchQ;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center py-8 text-slate-500 text-sm">Nie znaleziono wyników dla podanego zapytania.</div>';
+                return;
+            }
+
+            filtered.forEach(r => {
+                const badge = r.category === 'instytucja'
+                    ? 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300'
+                    : r.category === 'publikacja'
+                    ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300';
+                const label = r.category === 'instytucja' ? 'Instytucja' : r.category === 'publikacja' ? 'Publikacja' : 'Społeczność / Forum';
+
+                const card = document.createElement('div');
+                card.className = 'bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3';
+                card.innerHTML = `
+                    <div class="space-y-2">
+                        <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badge}">${label}</span>
+                        <h3 class="font-extrabold text-base">${r.title}</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400">${r.desc}</p>
+                    </div>
+                    <a href="${r.url}" target="_blank" rel="noopener noreferrer" class="game-btn inline-flex items-center gap-1.5 text-sm font-bold text-sky-600 dark:text-sky-400 hover:underline w-fit">
+                        Otwórz oficjalne źródło <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                    </a>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Inicjalizacja aplikacji po załadowaniu strony
+        window.onload = function () {
+            updateScoreUI();
+            renderScenarios();
+            renderBackpack();
+            renderResources();
+        };
+    </script>
+</body>
+</html>
